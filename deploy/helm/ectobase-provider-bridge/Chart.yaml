@@ -1,0 +1,7 @@
+apiVersion: v2
+name: ectobase-provider-bridge
+description: The bridge network provider of ectobase - Machines on an existing Linux bridge of their host.
+type: application
+version: 0.1.0
+# The images' tag; pass image.tag.
+appVersion: "dev"

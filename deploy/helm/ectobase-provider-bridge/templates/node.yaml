@@ -1,0 +1,63 @@
+{{- if .Values.node.enabled }}
+{{- $v := .Values.node }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ .Release.Name }}-node
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bridge.labels" (list . "node") | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "bridge.selectorLabels" (list . "node") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "bridge.labels" (list . "node") | nindent 8 }}
+    spec:
+      # The bridges and the taps are the host's.
+      hostNetwork: true
+      # It talks to no API.
+      automountServiceAccountToken: false
+      {{- include "bridge.scheduling" $v | nindent 6 }}
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: node
+          image: {{ include "bridge.image" (list . $v.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - {{ include "bridge.allowed" . }}
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [NET_ADMIN]
+          volumeMounts:
+            - name: tun
+              mountPath: /dev/net/tun
+            - name: state
+              mountPath: /var/lib/ectobase-bridge
+            # The computelet's --plugin-dir, where the agent's socket goes.
+            - name: plugins
+              mountPath: /run/ectobase/plugins
+      volumes:
+        - name: tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice
+        - name: state
+          hostPath:
+            path: /var/lib/ectobase-bridge
+            type: DirectoryOrCreate
+        - name: plugins
+          hostPath:
+            path: /run/ectobase/plugins
+            type: DirectoryOrCreate
+{{- end }}

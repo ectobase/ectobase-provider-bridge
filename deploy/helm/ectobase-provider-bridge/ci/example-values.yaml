@@ -1,0 +1,8 @@
+# Everything the chart has, in one cluster: the golden file's values.
+allowedBridges: [br0, vmbr1]
+image: {tag: test}
+controller:
+  nodeSelector: {kubernetes.io/os: linux}
+node:
+  tolerations:
+    - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}

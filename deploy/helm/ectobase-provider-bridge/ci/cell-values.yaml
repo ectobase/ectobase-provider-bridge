@@ -1,0 +1,3 @@
+# A cell.
+allowedBridges: [br0]
+controller: {enabled: false}

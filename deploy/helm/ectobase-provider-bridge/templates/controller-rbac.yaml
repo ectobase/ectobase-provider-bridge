@@ -1,0 +1,99 @@
+{{- if .Values.controller.enabled }}
+{{- $name := printf "%s-controller" .Release.Name }}
+# The provider's identity: central admits the plugin's facts from this
+# ServiceAccount alone, once it is registered (register.yaml). Its rights are
+# those of core's ClusterRole for network providers, reading BridgeNetworks,
+# and its two Leases.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: ectobase-providers
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ectobase-network-provider
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}, namespace: ectobase-providers}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}-networks
+rules:
+  - apiGroups: ["bridge.ectobase.dev"]
+    resources: ["bridgenetworks"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}-networks
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}-networks
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}, namespace: ectobase-providers}
+---
+# The provider Lease, which tells central that the provider is alive. RBAC
+# cannot name what is created; core's admission policy lets this
+# ServiceAccount create the Lease it may update.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-provider-lease
+  namespace: {{ .Values.controller.providerLeaseNamespace }}
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["network-plugin.bridge.ectobase.dev"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-provider-lease
+  namespace: {{ .Values.controller.providerLeaseNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-provider-lease
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}, namespace: ectobase-providers}
+---
+# The leader-election Lease.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-leader-election
+  namespace: ectobase-providers
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["networkprovider-bridge.ectobase.dev.runtime.ectobase.dev"]
+    verbs: ["get", "update"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-leader-election
+  namespace: ectobase-providers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-leader-election
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}, namespace: ectobase-providers}
+{{- end }}

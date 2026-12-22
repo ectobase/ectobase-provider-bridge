@@ -1,0 +1,56 @@
+{{- if .Values.controller.enabled }}
+{{- $v := .Values.controller }}
+{{- $name := printf "%s-controller" .Release.Name }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: ectobase-providers
+  labels:
+    {{- include "bridge.labels" (list . "controller") | nindent 4 }}
+spec:
+  replicas: {{ $v.replicas }}
+  selector:
+    matchLabels:
+      {{- include "bridge.selectorLabels" (list . "controller") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "bridge.labels" (list . "controller") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- include "bridge.scheduling" $v | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: controller
+          image: {{ include "bridge.image" (list . $v.image) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - {{ include "bridge.allowed" . }}
+            - {{ printf "--provider-lease-namespace=%s" $v.providerLeaseNamespace | quote }}
+          env:
+            # The holder of the provider Lease.
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            {{- toYaml $v.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            # The NetworkRuntime's socket, inside the process.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

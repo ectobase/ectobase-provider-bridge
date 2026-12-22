@@ -1,0 +1,40 @@
+# Install one release in central with node.enabled: false, and one in every
+# cell's cluster with controller.enabled: false and helm's --skip-crds.
+
+# The Linux bridges that Machines may be attached to. Required, and the same
+# in every release. The operator creates each one on every host that runs the
+# node agent, and labels the ComputeCell with bridge.ectobase.dev/<name>
+# (docs/operations.md). At most 64 characters in all, commas included.
+allowedBridges: []
+
+# Images: <registry>/<image>:<tag>; tag defaults to the chart's appVersion.
+image:
+  registry: ghcr.io/ectobase
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# The central controller, and the Job that registers it. The controller runs
+# in central's providers' namespace, ectobase-providers, and the Job in the
+# release's, which must be another one.
+controller:
+  enabled: true
+  image: ectobase-bridge-controller
+  replicas: 1
+  # The core controller manager's --provider-lease-namespace.
+  providerLeaseNamespace: ectobase-system
+  nodeSelector: {}
+  tolerations: []
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+# The host agent (DaemonSet), next to core's computelet. The host needs the
+# tun module loaded.
+node:
+  enabled: true
+  image: ectobase-bridge-node
+  nodeSelector: {}
+  tolerations: []
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 128Mi}

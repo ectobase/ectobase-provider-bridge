@@ -1,0 +1,3 @@
+# Central.
+allowedBridges: [br0]
+node: {enabled: false}
