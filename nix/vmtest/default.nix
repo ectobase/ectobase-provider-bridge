@@ -11,8 +11,14 @@ pkgs.testers.runNixOSTest {
   nodes.host = {
     networking.firewall.enable = false;
     documentation.enable = false;
-    boot.kernelModules = [ "bridge" "tun" "dummy" "veth" ];
+    boot.kernelModules = [ "bridge" "tun" "dummy" ];
     environment.systemPackages = [ pkgs.iproute2 ];
+    # The bridges of the tests have no address of their own: udev would give
+    # them one.
+    systemd.network.links."00-bridge" = {
+      matchConfig.Kind = "bridge";
+      linkConfig.MACAddressPolicy = "none";
+    };
     # The marker without which the test refuses to touch a kernel.
     environment.etc."ectobase-bridge-disposable-vm".text = "";
   };
