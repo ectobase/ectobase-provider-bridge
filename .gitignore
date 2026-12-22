@@ -1,0 +1,9 @@
+/bin/
+result
+result-*
+# The aggregated apiserver writes its serving certificates into its working
+# directory when the integration test runs it.
+apiserver.local.config/
+# A workspace for local multi-repo work is never committed.
+go.work
+go.work.sum
