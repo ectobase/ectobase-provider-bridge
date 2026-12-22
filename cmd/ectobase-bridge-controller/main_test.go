@@ -254,7 +254,7 @@ func TestAgainstCentral(t *testing.T) {
 
 	// The class and the grants, as an operator and core make them.
 	must(t, c.Create(ctx, &networkingv1alpha1.NetworkAttachmentClass{ObjectMeta: metav1.ObjectMeta{Name: "bridge"},
-		Spec: networkingv1alpha1.NetworkAttachmentClassSpec{Plugin: bridge.Name, LiveMigration: true}}))
+		Spec: networkingv1alpha1.NetworkAttachmentClassSpec{Plugin: bridge.Name, LiveMigration: true, HostFencing: networkingv1alpha1.HostFencingNotRequired}}))
 	cell := &runtimev1alpha1.CellObjectReference{Name: "cell-a", UID: "cell-a-uid"}
 	grant := func(machine, network string, cell *runtimev1alpha1.CellObjectReference) *runtimev1alpha1.NetworkAttachment {
 		t.Helper()
@@ -267,7 +267,7 @@ func TestAgainstCentral(t *testing.T) {
 				runtimev1alpha1.LabelProvider: bridge.Name, runtimev1alpha1.LabelMachine: machine,
 				runtimev1alpha1.LabelMachineUID: "m-" + machine, runtimev1alpha1.LabelEpoch: "1"}},
 			Spec: runtimev1alpha1.NetworkAttachmentSpec{ClassName: "bridge", InstanceName: inst.Name, InstanceUID: inst.UID, Interface: "eth0",
-				Epoch: 1, Mode: runtimev1alpha1.GrantModeActive, CellRef: cell, LiveMigration: true,
+				Epoch: 1, Mode: runtimev1alpha1.GrantModeActive, CellRef: cell, LiveMigration: true, HostFencing: runtimev1alpha1.HostFencingNotRequired,
 				PluginRef:  &runtimev1alpha1.NetworkPluginReference{Name: bridge.Name, UID: uid},
 				BackendRef: &runtimev1alpha1.TypedObjectReference{APIGroup: bridgev1alpha1.Group, Kind: bridgev1alpha1.KindBridgeNetwork, Name: network}},
 		}
@@ -317,8 +317,7 @@ func TestAgainstCentral(t *testing.T) {
 	}
 
 	// A lost host's Fence. Core asks a provider without address fencing for
-	// the subject alone, so the entry says no more than that the interface is
-	// fenced: it is no proof that the host is cut off.
+	// the subject alone, and the entry says that the host was not cut off.
 	fence := &runtimev1alpha1.Fence{
 		ObjectMeta: metav1.ObjectMeta{Namespace: tenant, Name: "web.e1", Labels: map[string]string{
 			runtimev1alpha1.LabelMachineUID: "m-web", runtimev1alpha1.LabelMachine: "web", runtimev1alpha1.LabelEpoch: "1"}},
@@ -331,7 +330,7 @@ func TestAgainstCentral(t *testing.T) {
 	eventually(t, "the Fence's entry", func() bool {
 		return c.Get(ctx, client.ObjectKeyFromObject(fence), fence) == nil && runtimev1alpha1.EnforcerStatus(fence, bridge.Name) != nil
 	})
-	if e := runtimev1alpha1.EnforcerStatus(fence, bridge.Name); e.Phase != runtimev1alpha1.FenceEnforcerEnforced || strings.Contains(e.Message, "192.0.2.1") {
+	if e := runtimev1alpha1.EnforcerStatus(fence, bridge.Name); e.Phase != runtimev1alpha1.FenceEnforcerEnforced || !strings.Contains(e.Message, "the lost host was not cut off") {
 		t.Errorf("the entry is %+v", e)
 	}
 
