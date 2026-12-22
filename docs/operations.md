@@ -12,14 +12,28 @@ that span hosts, use a provider with an overlay.
 - **No fencing.** A Fence makes the provider refuse the fenced epoch from
   then on. It does not stop a host that still runs the Machine: that host's
   guest keeps sending with the same MAC and IP address. The provider
-  therefore declares neither address fencing nor an exclusion guarantee, and
-  its `Enforced` entry on a Fence is no proof that the lost host is cut off.
-- **Recovery does not wait for that proof.** Core's default recovery policy,
-  `FenceAndRecover`, starts the Machine elsewhere once every provider has
-  reported `Enforced`. If two copies on the bridge would do harm, give the
-  MachineClass the policy `Wait` or `Manual`, make sure that the lost host is
-  off or disconnected, and then ask for the recovery with the annotation
-  `compute.ectobase.dev/recover=<epoch>`.
+  therefore declares neither address fencing nor an exclusion guarantee. Its
+  `Enforced` entry on the Fence of a lost host says in its message that the
+  host was not cut off.
+- **Your class accepts that.** Core creates no interface of a class whose
+  `hostFencing` is `Required`, the default, on a provider without address
+  fencing. A class of this provider must say `hostFencing: NotRequired`. With
+  it, and core's default recovery policy `FenceAndRecover`, a Machine whose
+  host is lost starts on another host without waiting for a proof that the
+  first one is off.
+- **The remaining risk.** A host that is lost to the control plane may still
+  run. Its guest then uses the same MAC and IP address as the recovered
+  Machine, for as long as both are on the network. The disk stays protected:
+  the storage provider fences the lost host as for any other network. If two
+  copies on the bridge would do harm, give the MachineClass the recovery
+  policy `Wait` or `Manual`. `Wait` fences the disk at once and holds the
+  Machine; `Manual` does nothing until you ask. Make sure that the lost host
+  is off or disconnected, then ask for the recovery:
+
+  ```sh
+  kubectl annotate machine <name> -n <namespace> compute.ectobase.dev/recover=<epoch>
+  ```
+
 - **No live migration**, whatever the class allows.
 - **No isolation.** A guest can use any MAC and IP address on the bridge.
   Every Machine whose namespace may create a `BridgeNetwork` can reach every
@@ -83,6 +97,8 @@ kind: NetworkAttachmentClass
 metadata: {name: bridge}
 spec:
   plugin: bridge.ectobase.dev
+  # The bridge cannot cut off a lost host: see "What it does not guarantee".
+  hostFencing: NotRequired
 ```
 
 A tenant creates a `BridgeNetwork` and names it in a Machine:
@@ -101,6 +117,7 @@ interfaces:
 |---|---|
 | `Ready=False`, `Invalid`, the bridge is not one of the allowed bridges | Change `allowedBridges` in every release, or use another BridgeNetwork. Core tries a refused grant again only when its spec changes: create the Machine again |
 | `Ready=False`, `Invalid`, must reference a BridgeNetwork | the interface's `attachment.ref` names another kind |
+| no NetworkAttachment, and the Machine says `NetworkReady=False`, `HostFencingUnavailable` | the class lacks `hostFencing: NotRequired` |
 | it cannot read the BridgeNetwork | create it, in the Machine's namespace; the grant is retried |
 | `NoProvider` | the controller does not run, or renews its Lease in another namespace than core's controller manager looks in (`controller.providerLeaseNamespace`) |
 | Ready, but the Machine finds no cell or no host | no ComputeCell has the label, or no host's agent is ready |
