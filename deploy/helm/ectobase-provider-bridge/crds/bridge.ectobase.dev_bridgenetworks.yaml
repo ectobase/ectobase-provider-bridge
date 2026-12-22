@@ -1,0 +1,79 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: bridgenetworks.bridge.ectobase.dev
+spec:
+  group: bridge.ectobase.dev
+  names:
+    kind: BridgeNetwork
+    listKind: BridgeNetworkList
+    plural: bridgenetworks
+    singular: bridgenetwork
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.bridge
+      name: Bridge
+      type: string
+    - jsonPath: .spec.mtu
+      name: MTU
+      type: integer
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          BridgeNetwork is an existing Linux bridge that Machines of its namespace
+          attach interfaces to.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              BridgeNetworkSpec names a Linux bridge that the operator prepared on the
+              hosts. It is immutable: another bridge is another BridgeNetwork.
+            properties:
+              bridge:
+                description: |-
+                  Bridge is the name of the bridge on the host. It must be one of the
+                  provider's allowedBridges; the provider never creates it.
+                maxLength: 15
+                pattern: ^[a-zA-Z0-9]([a-zA-Z0-9_.-]*[a-zA-Z0-9])?$
+                type: string
+              mtu:
+                description: |-
+                  MTU is the MTU the guest's device gets, at most the bridge's on the
+                  host. Unset, it is the bridge's.
+                format: int32
+                maximum: 65535
+                minimum: 576
+                type: integer
+            required:
+            - bridge
+            type: object
+            x-kubernetes-validations:
+            - message: spec is immutable
+              rule: self == oldSelf
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources: {}
