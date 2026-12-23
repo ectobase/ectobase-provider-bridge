@@ -3,8 +3,8 @@ module github.com/ectobase/ectobase-provider-bridge
 go 1.27.4
 
 require (
-	github.com/ectobase/ectobase v0.0.0-20261223035948-24e69daca517
-	github.com/ectobase/ectobase/eri v0.0.0-20261223035948-24e69daca517
+	github.com/ectobase/ectobase v0.0.0-20261223232911-422f61c12b1e
+	github.com/ectobase/ectobase/eri v0.0.0-20261223232911-422f61c12b1e
 	github.com/go-logr/logr v1.4.4
 	github.com/ironcore-dev/ironcore v0.9.0
 	github.com/vishvananda/netlink v1.3.1
@@ -137,4 +137,4 @@ tool (
 // Core requires apiserver-kit's standalone builder (branch
 // feat/standalone-server on the trevex fork); a replace in a dependency
 // does not apply here, so this module repeats core's. Drop it with core's.
-replace go.opendefense.cloud/kit => github.com/trevex/apiserver-kit v0.0.0-20261219010715-385d2031a3ac
+replace go.opendefense.cloud/kit => github.com/trevex/apiserver-kit v0.0.0-20261223194237-ac97333aab91

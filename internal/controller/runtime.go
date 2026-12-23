@@ -102,13 +102,12 @@ func (r *Runtime) Fence(_ context.Context, req *networkruntimev1alpha1.FenceRequ
 	return &networkruntimev1alpha1.FenceResponse{}, nil
 }
 
-// Unfence lifts the subject's watermark.
+// Unfence has nothing to lift: the subject's watermark never lowers, and the
+// provider cuts off nothing else.
 func (r *Runtime) Unfence(_ context.Context, req *networkruntimev1alpha1.UnfenceRequest) (*networkruntimev1alpha1.UnfenceResponse, error) {
-	key, err := bridge.SubjectKey(req.GetSubject())
-	if err != nil {
+	if _, err := bridge.SubjectKey(req.GetSubject()); err != nil {
 		return nil, err
 	}
-	r.tracker.Unfence(key)
 	return &networkruntimev1alpha1.UnfenceResponse{}, nil
 }
 
