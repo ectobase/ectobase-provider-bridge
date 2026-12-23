@@ -66,6 +66,21 @@ chart-golden: ## Rewrite the chart's golden file (deploy/helm/testdata) from its
 vendor-hash: ## Set nix/vendor-hash to the Go modules of go.mod and go.sum (after every change of them)
 	hack/update-vendor-hash.sh ectobase-provider-bridge
 
+IMAGES := ectobase-bridge-controller ectobase-bridge-node
+
+.PHONY: images
+images: ## Build every image with Nix and load it into Docker
+	@set -e; for i in $(IMAGES); do docker load -i "$$(nix build --no-link --print-out-paths .#image-$$i)"; done
+
+.PHONY: test-images
+test-images: images ## Run each image's binary with --help
+	@set -e; for i in $(IMAGES); do \
+		ref="ghcr.io/ectobase/$$i:$$(nix eval --raw .#image-$$i.imageTag)"; \
+		out="$$(docker run --rm "$$ref" --help 2>&1)" || { echo "$$ref --help failed: $$out"; exit 1; }; \
+		test -n "$$out" || { echo "$$ref --help printed nothing"; exit 1; }; \
+		echo "ok $$ref"; \
+	done
+
 .PHONY: bump-core
 bump-core: ## Require core and its ERI module at REV, a pushed core commit: go.mod, go.sum and nix/vendor-hash
 	@test -n "$(REV)" || { echo "usage: make bump-core REV=<core commit>"; exit 2; }

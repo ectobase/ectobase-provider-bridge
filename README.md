@@ -48,6 +48,7 @@ creates, deletes or configures a bridge, and refuses one that is not in
 | `make test-vm` | the node agent against real bridges and taps, conformance included, in a NixOS VM (needs `/dev/kvm`) |
 | `make lint`, `make test-chart` | golangci-lint; the chart's lint, schemas and golden file |
 | `make generate`, `make chart-golden` | the CRD and deepcopy functions; the golden file |
+| `make test-images` | builds both images, loads them into Docker, and runs each binary with `--help` |
 | `make bump-core REV=<commit>` | requires another published core commit, and updates `nix/vendor-hash` |
 
 The images are the flake's `image-ectobase-bridge-controller` and
