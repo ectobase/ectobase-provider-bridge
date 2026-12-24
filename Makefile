@@ -26,6 +26,7 @@ fmt: ## Format the sources
 
 .PHONY: lint
 lint: ## Run golangci-lint, the VM test's sources included
+	golangci-lint run ./...
 	golangci-lint run --build-tags vmtest ./...
 
 .PHONY: tidy

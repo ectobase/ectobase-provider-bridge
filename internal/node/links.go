@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
@@ -30,6 +31,8 @@ type Links interface {
 	// DeleteTap deletes t if it exists. It returns an error wrapping
 	// ErrForeign as EnsureTap does.
 	DeleteTap(t Tap) error
+	// Taps lists the names of the taps that this provider made.
+	Taps() ([]string, error)
 }
 
 // Tap is one attachment's tap device. Its name and its mark, which the
@@ -42,6 +45,9 @@ type Tap struct {
 	GuestMAC net.HardwareAddr
 }
 
+// markPrefix starts the mark of every tap of this provider.
+const markPrefix = "bridge.ectobase.dev/attachment="
+
 // TapPrefix starts the name of every tap of this provider.
 const TapPrefix = "ebt"
 
@@ -49,7 +55,7 @@ func tapOf(attachmentID, bridge string, guestMAC net.HardwareAddr) Tap {
 	h := sha256.Sum256([]byte(attachmentID))
 	return Tap{
 		Name: TapPrefix + hex.EncodeToString(h[:6]), // 15 bytes, the most the kernel takes
-		Mark: "bridge.ectobase.dev/attachment=" + attachmentID, Bridge: bridge, GuestMAC: guestMAC,
+		Mark: markPrefix + attachmentID, Bridge: bridge, GuestMAC: guestMAC,
 	}
 }
 
@@ -122,6 +128,20 @@ func (Kernel) DeleteTap(t Tap) error {
 		return err
 	}
 	return netlink.LinkDel(l)
+}
+
+func (Kernel) Taps() ([]string, error) {
+	links, err := netlink.LinkList()
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, l := range links {
+		if _, ok := l.(*netlink.Tuntap); ok && strings.HasPrefix(l.Attrs().Alias, markPrefix) {
+			names = append(names, l.Attrs().Name)
+		}
+	}
+	return names, nil
 }
 
 // create makes t with the flags a VMM opens a single-queue tap with. The

@@ -13,6 +13,7 @@ package node
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -38,11 +39,13 @@ import (
 // 255 bytes) carries. Core's are UIDs.
 const maxAttachmentID = 128
 
-// Config configures a Node; every field is required.
+// Config configures a Node; every field but BootID is required.
 type Config struct {
 	Allowed  bridge.Allowed
 	StateDir string
 	Links    Links
+	// BootID names the host's present boot. Default the kernel's.
+	BootID func() (string, error)
 }
 
 // Node is the NetworkPlugin server.
@@ -55,10 +58,16 @@ type Node struct {
 }
 
 // New reads the agent's state and adopts what it holds: it makes each
-// attachment's tap again if it is gone, as after a reboot. One it cannot
-// make is logged and stops nothing: the next Attach tries again. A state it
-// cannot read is an error, as it would forget what was detached.
+// attachment's tap again if it is gone. One it cannot make is logged and stops
+// nothing: the next Attach tries again. A state it cannot read is an error, as
+// it would forget what was detached.
+//
+// After a reboot of the host it starts with an empty state (sinceBoot): it makes
+// a tap only once core asks for it with an Attach.
 func New(cfg Config) (*Node, error) {
+	if cfg.BootID == nil {
+		cfg.BootID = bootID
+	}
 	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
 		return nil, err
 	}
@@ -69,6 +78,7 @@ func New(cfg Config) (*Node, error) {
 	if _, err := st.tracker(); err != nil {
 		return nil, err
 	}
+	st = sinceBoot(cfg, st)
 	n := &Node{cfg: cfg, state: st}
 	for _, id := range slices.Sorted(maps.Keys(st.Attachments)) {
 		a := st.Attachments[id]
@@ -81,6 +91,47 @@ func New(cfg Config) (*Node, error) {
 		}
 	}
 	return n, nil
+}
+
+// sinceBoot returns the state to start with: st, or an empty one if the host was
+// rebooted since st was written. No tap, no VM and no call under way survives a
+// reboot, and core names what it lets go of by its id, which Detach takes for
+// unknown ids too. So nothing of st is needed any more.
+//
+// A restart of the agent alone, as for an update, must lose nothing. So st is
+// kept in every doubt: the boot id cannot be read, st has none (an earlier
+// version wrote it), or the host still has a tap of the agent.
+func sinceBoot(cfg Config, st *state) *state {
+	boot, err := cfg.BootID()
+	if err == nil && boot == "" {
+		err = errors.New("it is empty")
+	}
+	if err != nil {
+		slog.Error("reading the host's boot id: keeping what node.json has", "error", err)
+		return st
+	}
+	if st.Boot == boot {
+		return st
+	}
+	log := slog.With("recorded", st.Boot, "present", boot, "attachments", len(st.Attachments))
+	next := *st
+	if st.Boot != "" {
+		if taps, err := cfg.Links.Taps(); err != nil || len(taps) > 0 {
+			log.Error("node.json is of another boot of the host, but the agent's taps are not known to be gone, as they are after a reboot: keeping what node.json has; find out why the boot id changed", "taps", taps, "error", err)
+		} else {
+			log.Info("the host was rebooted: starting without what node.json has of the earlier boot")
+			next = *newState()
+		}
+	}
+	next.Boot = boot
+	b, err := json.Marshal(next)
+	if err == nil {
+		err = save(cfg.StateDir, b)
+	}
+	if err != nil {
+		log.Error("saving node.json; the next change saves it", "error", err)
+	}
+	return &next
 }
 
 // Register installs n and its Identity on s.

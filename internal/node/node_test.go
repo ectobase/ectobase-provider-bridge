@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 
@@ -79,6 +80,12 @@ func (l *memLinks) DeleteTap(t Tap) error {
 	}
 	delete(l.taps, t.Name)
 	return nil
+}
+
+func (l *memLinks) Taps() ([]string, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Sorted(maps.Keys(l.taps)), l.fail
 }
 
 func (l *memLinks) set(f func(*memLinks)) {
@@ -332,7 +339,7 @@ func TestRestart(t *testing.T) {
 	want[tapOf("a-3", "", nil).Name] = tapOf("a-3", "br0", bridge.MAC("m-3/eth0"))
 	delete(want, tapOf("a-4", "", nil).Name)
 
-	// A reboot, after which br1 is missing.
+	// The taps are gone, and so is br1.
 	links.set(func(l *memLinks) { clear(l.taps); delete(l.bridges, "br1") })
 	a.restart(t)
 	if got := links.held(); fmt.Sprint(got) != fmt.Sprint(want) {

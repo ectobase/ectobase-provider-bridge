@@ -131,13 +131,22 @@ stays refused until you remove it.
 - **A bridge.** `BridgeNetwork.spec` is immutable. Create another one, and
   another Machine interface.
 - **`allowedBridges`.** After you remove a bridge, attached Machines keep
-  their taps. A tap that is lost, as after a reboot, is not made again.
+  their taps. A tap that is lost is not made again.
 - **A BridgeNetwork in use.** Do not delete it: the Machine's next grant,
   after a recovery, cannot be prepared without it.
 - **The agent's state** is `/var/lib/ectobase-bridge/node.json`. The agent
   does not start on a file it cannot read. The file keeps the ids of detached
-  attachments for good, so that a delayed request cannot attach one again; it
-  grows by a few hundred bytes for each interface the host has had.
+  attachments until the host is rebooted, so that a delayed request cannot
+  attach one again; it grows by a few hundred bytes for each interface the
+  host has had since. It must outlive the agent's process and pod.
+- **A reboot of the host.** The taps are gone, and so are the VMs. The agent
+  sees that the kernel's boot id is another one than the file has, and starts
+  with an empty record: it makes a tap only once core attaches an interface
+  again. The record is kept, as after a restart of the agent alone, if that is
+  in doubt: the boot id cannot be read, the file has none (an earlier version
+  wrote it), or the host still has a tap of the agent although the boot id
+  differs. The last is logged as an error: find out why the id changed. A kind
+  node that is restarted has the boot id of its host, so its record is kept.
 - **Uninstalling** leaves the NetworkPlugin `bridge.ectobase.dev` and the CRD.
   Every grant names the NetworkPlugin's UID. Delete it only when no Machine
   uses the provider: one created again under the name is another provider,

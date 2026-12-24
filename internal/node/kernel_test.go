@@ -257,7 +257,7 @@ func TestKernelUnfinishedTapGoes(t *testing.T) {
 
 // TestKernelReadoption runs the agent's binary, kills it, and starts it
 // again: the tap is the same device, open in its VMM all along. When the tap
-// is gone, as after a reboot, the next start makes it again.
+// is gone, the next start makes it again.
 func TestKernelReadoption(t *testing.T) {
 	addBridge(t, "br0", 1500)
 	dir := t.TempDir()
@@ -308,7 +308,7 @@ func TestKernelReadoption(t *testing.T) {
 	}
 	l := link(t, name)
 	if err := owned(l, tapOf("a-1", "br0", nil)); err != nil || l.Attrs().MasterIndex != link(t, "br0").Attrs().Index {
-		t.Errorf("after the reboot the tap is %s (%v)", config(t, name), err)
+		t.Errorf("after the tap was deleted it is %s (%v)", config(t, name), err)
 	}
 	if _, err := c.Detach(t.Context(), &networkpluginv1alpha1.DetachRequest{AttachmentId: "a-1", Subject: req.Subject}); err != nil {
 		t.Fatal(err)

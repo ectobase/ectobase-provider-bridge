@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/ectobase/ectobase/eri/subject"
 )
@@ -33,16 +34,23 @@ type attachment struct {
 }
 
 // state is node.json: the attachments, by id, and each subject's epochs and
-// tombstones. A subject's stay for good, as a detached id is never attached
-// again (safe retry): some hundred bytes for each interface the host had.
+// tombstones. A subject's stay until the host is rebooted, as a detached id is
+// never attached again (safe retry): some hundred bytes for each interface.
 type state struct {
-	Version     int                             `json:"version"`
+	Version int `json:"version"`
+	// Boot is the boot of the host that the rest is of (sinceBoot). Empty in a
+	// file of a version that did not record it.
+	Boot        string                          `json:"boot,omitempty"`
 	Attachments map[string]attachment           `json:"attachments"`
 	Subjects    map[string]subject.SubjectState `json:"subjects"`
 }
 
+func newState() *state {
+	return &state{Version: stateVersion, Attachments: map[string]attachment{}, Subjects: map[string]subject.SubjectState{}}
+}
+
 func parseState(b []byte) (*state, error) {
-	st := &state{Version: stateVersion, Attachments: map[string]attachment{}, Subjects: map[string]subject.SubjectState{}}
+	st := newState()
 	if len(b) > 0 {
 		if err := json.Unmarshal(b, st); err != nil {
 			return nil, fmt.Errorf("%s: %w", stateFile, err)
@@ -111,6 +119,13 @@ func (st *state) update(dir string, fn func(*state, *subject.Tracker) error) (*s
 		}
 	}
 	return next, nil
+}
+
+// bootID is the kernel's id of the host's present boot. A container reads the
+// host's: the file is of no namespace.
+func bootID() (string, error) {
+	b, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	return strings.TrimSpace(string(b)), err
 }
 
 // save replaces the state file in dir atomically and durably.
