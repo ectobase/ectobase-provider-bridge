@@ -66,21 +66,21 @@ func TestNetworkRuntimeConformance(t *testing.T) {
 }
 
 // TestNoExclusionIsClaimed: neither the capabilities nor an assessment
-// claims exclusion, and a Fence that asks for a host to be cut off fails
-// rather than answer that it was. A Fence of a subject alone is recorded.
+// claims exclusion. A Fence is recorded for its subject, whatever hosts it
+// calls lost.
 func TestNoExclusionIsClaimed(t *testing.T) {
 	conn := serve(t)(t)
 	info, err := identityv1alpha1.NewIdentityClient(conn).GetInfo(t.Context(), &identityv1alpha1.GetInfoRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []string{capability.AddressFencing, capability.ExclusionGuarantee} {
+	for _, c := range []string{capability.SubjectFencing, capability.GenerationFencing, capability.ExclusionGuarantee} {
 		if v, ok := info.GetCapabilities()[c]; ok {
 			t.Errorf("the runtime advertises %s=%s", c, v)
 		}
 	}
 	rt := networkruntimev1alpha1.NewNetworkRuntimeClient(conn)
-	host := &corev1alpha1.HostIncarnation{Name: "host-a", Uid: "u-1"}
+	host := &corev1alpha1.HostIncarnation{Name: "host-a", Uid: "u-1", Generation: "g-1"}
 	resp, err := rt.AssessHosts(t.Context(), &networkruntimev1alpha1.AssessHostsRequest{Hosts: []*corev1alpha1.HostTarget{{Host: host}}})
 	if err != nil {
 		t.Fatal(err)
@@ -94,14 +94,10 @@ func TestNoExclusionIsClaimed(t *testing.T) {
 		_, err := rt.Commit(t.Context(), &networkruntimev1alpha1.CommitRequest{AttachmentId: id, Subject: subject, Epoch: 1, Mode: corev1alpha1.GrantMode_GRANT_MODE_ACTIVE})
 		return err
 	}
-	_, err = rt.Fence(t.Context(), &networkruntimev1alpha1.FenceRequest{Subject: subject, UpToEpoch: 1, HostAddresses: []string{"192.0.2.1"}})
-	if eristatus.Reason(err) != eristatus.ReasonUnsupported {
-		t.Fatalf("a Fence of a host's address: %v, want UNSUPPORTED", err)
-	}
 	if err := commit("a-1"); err != nil {
-		t.Fatalf("the refused Fence was recorded: %v", err)
+		t.Fatal(err)
 	}
-	if _, err := rt.Fence(t.Context(), &networkruntimev1alpha1.FenceRequest{Subject: subject, UpToEpoch: 1}); err != nil {
+	if _, err := rt.Fence(t.Context(), &networkruntimev1alpha1.FenceRequest{Subject: subject, UpToEpoch: 1, LostHosts: []*corev1alpha1.HostIncarnation{host}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := commit("a-2"); eristatus.Reason(err) != eristatus.ReasonFenced {

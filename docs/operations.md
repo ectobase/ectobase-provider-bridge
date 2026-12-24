@@ -12,12 +12,12 @@ that span hosts, use a provider with an overlay.
 - **No fencing.** A Fence makes the provider refuse the fenced epoch from
   then on. It does not stop a host that still runs the Machine: that host's
   guest keeps sending with the same MAC and IP address. The provider
-  therefore declares neither address fencing nor an exclusion guarantee. Its
-  `Enforced` entry on the Fence of a lost host says in its message that the
-  host was not cut off.
+  therefore declares neither `subject-fencing` nor `generation-fencing`, and no
+  exclusion guarantee. Its `Enforced` entry on the Fence of a lost host says in
+  its message that the interfaces were not cut off there.
 - **Your class accepts that.** Core creates no interface of a class whose
-  `hostFencing` is `Required`, the default, on a provider without address
-  fencing. A class of this provider must say `hostFencing: NotRequired`. With
+  `hostFencing` is `Required`, the default, on a provider that declares neither.
+  A class of this provider must say `hostFencing: NotRequired`. With
   it, and core's default recovery policy `FenceAndRecover`, a Machine whose
   host is lost starts on another host without waiting for a proof that the
   first one is off.

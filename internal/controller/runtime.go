@@ -10,7 +10,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/ectobase/ectobase/eri/eristatus"
 	corev1alpha1 "github.com/ectobase/ectobase/eri/gen/ectobase/eri/core/v1alpha1"
 	networkruntimev1alpha1 "github.com/ectobase/ectobase/eri/gen/ectobase/eri/networkruntime/v1alpha1"
 	"github.com/ectobase/ectobase/eri/subject"
@@ -23,8 +22,8 @@ import (
 //
 // It gives no exclusion. A Fence makes it refuse the fenced epochs from then
 // on, and stops no frame of a host that still runs one. It therefore
-// declares neither eri.ectobase.dev/address-fencing nor an exclusion
-// guarantee, and refuses a Fence that asks for either (see Fence).
+// declares neither eri.ectobase.dev/subject-fencing nor
+// eri.ectobase.dev/generation-fencing, nor an exclusion guarantee.
 //
 // The record is in memory, as nothing depends on it: central's grants and
 // Fences are the durable one. After a restart the networkprovider commits
@@ -85,30 +84,18 @@ func (r *Runtime) Promote(_ context.Context, req *networkruntimev1alpha1.Promote
 	return &networkruntimev1alpha1.PromoteResponse{}, nil
 }
 
-// Fence records the subject's watermark. A Fence with host addresses asks
-// for a lost host to be cut off, which this provider cannot do: it fails,
-// so that nobody takes the answer for that exclusion.
+// Fence records the subject's watermark. It ignores the hosts that the request
+// calls lost, as the contract asks of a provider that declares no
+// generation-fencing: core takes no OK of such a one for a host cut off.
 func (r *Runtime) Fence(_ context.Context, req *networkruntimev1alpha1.FenceRequest) (*networkruntimev1alpha1.FenceResponse, error) {
 	key, err := bridge.SubjectKey(req.GetSubject())
 	if err != nil {
 		return nil, err
 	}
-	if len(req.GetHostAddresses()) > 0 {
-		return nil, eristatus.Unsupported("the bridge provider cannot cut off a host: exclude it by other means")
-	}
 	if err := r.tracker.Fence(key, req.GetUpToEpoch()); err != nil {
 		return nil, err
 	}
 	return &networkruntimev1alpha1.FenceResponse{}, nil
-}
-
-// Unfence has nothing to lift: the subject's watermark never lowers, and the
-// provider cuts off nothing else.
-func (r *Runtime) Unfence(_ context.Context, req *networkruntimev1alpha1.UnfenceRequest) (*networkruntimev1alpha1.UnfenceResponse, error) {
-	if _, err := bridge.SubjectKey(req.GetSubject()); err != nil {
-		return nil, err
-	}
-	return &networkruntimev1alpha1.UnfenceResponse{}, nil
 }
 
 // AssessHosts: ready for every host, as there is no backend to lose, and no

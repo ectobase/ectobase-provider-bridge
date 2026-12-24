@@ -304,8 +304,7 @@ func TestAgainstCentral(t *testing.T) {
 		t.Errorf("the refused grant has the context %s", denied.Status.Context)
 	}
 
-	// The provider Lease, and what the plugin says of itself: no address
-	// fencing.
+	// The provider Lease, and what the plugin says of itself: no fencing.
 	lease := &coordinationv1.Lease{}
 	leaseKey := client.ObjectKey{Namespace: runtimev1alpha1.DefaultProviderLeaseNamespace, Name: runtimev1alpha1.ProviderLeaseName(bridge.Name)}
 	eventually(t, "the provider Lease", func() bool { return c.Get(ctx, leaseKey, lease) == nil && lease.Spec.RenewTime != nil })
@@ -316,8 +315,8 @@ func TestAgainstCentral(t *testing.T) {
 		t.Errorf("the plugin claims %v", plugin.Status.Capabilities)
 	}
 
-	// A lost host's Fence. Core asks a provider without address fencing for
-	// the subject alone, and the entry says that the host was not cut off.
+	// A lost host's Fence. The entry says that the host was not cut off, as the
+	// provider does not declare that it can.
 	fence := &runtimev1alpha1.Fence{
 		ObjectMeta: metav1.ObjectMeta{Namespace: tenant, Name: "web.e1", Labels: map[string]string{
 			runtimev1alpha1.LabelMachineUID: "m-web", runtimev1alpha1.LabelMachine: "web", runtimev1alpha1.LabelEpoch: "1"}},
@@ -330,7 +329,7 @@ func TestAgainstCentral(t *testing.T) {
 	eventually(t, "the Fence's entry", func() bool {
 		return c.Get(ctx, client.ObjectKeyFromObject(fence), fence) == nil && runtimev1alpha1.EnforcerStatus(fence, bridge.Name) != nil
 	})
-	if e := runtimev1alpha1.EnforcerStatus(fence, bridge.Name); e.Phase != runtimev1alpha1.FenceEnforcerEnforced || !strings.Contains(e.Message, "the lost host was not cut off") {
+	if e := runtimev1alpha1.EnforcerStatus(fence, bridge.Name); e.Phase != runtimev1alpha1.FenceEnforcerEnforced || !strings.Contains(e.Message, "not cut off from the network on the lost host") {
 		t.Errorf("the entry is %+v", e)
 	}
 
