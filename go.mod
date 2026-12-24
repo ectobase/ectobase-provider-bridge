@@ -3,8 +3,8 @@ module github.com/ectobase/ectobase-provider-bridge
 go 1.27.4
 
 require (
-	github.com/ectobase/ectobase v0.0.0-20261223232911-422f61c12b1e
-	github.com/ectobase/ectobase/eri v0.0.0-20261223232911-422f61c12b1e
+	github.com/ectobase/ectobase v0.0.0-20261224092407-f25bfeace9cd
+	github.com/ectobase/ectobase/eri v0.0.0-20261224092407-f25bfeace9cd
 	github.com/go-logr/logr v1.4.4
 	github.com/ironcore-dev/ironcore v0.9.0
 	github.com/vishvananda/netlink v1.3.1
