@@ -100,18 +100,42 @@ interfaces:
 
 ## When a host is lost
 
-By default nothing is started twice:
+This is the limit of so simple a dataplane. ectobase does not start a VM twice, but
+nobody can cut a lost host off this bridge. So a Machine here is less resilient to a
+failing host than one on a network with a controller that can, such as evpn: it waits,
+until the host is back or somebody has looked.
 
 - **The host was only away.** The VM never stopped, and stays.
 - **The host rebooted.** The Machine starts again by itself once the host is back,
   there or on another host.
-- **The host is gone for good.** Make sure that it is off. Then order the recovery and
-  confirm that the host is off, as core's `docs/operations.md` describes ("A network
-  that cannot cut off a lost host"). The Machine starts on another host after both.
+- **The host does not come back.** You decide, in this order:
+  1. End the VM: power the host off or reboot it. Nothing checks this. If the VM still
+     runs there after step 3, two guests use the same MAC and IP address.
+  2. Order the recovery in central. The Machine's `Recovery` condition has the epoch.
+     The volumes are cut off now:
 
-Until then nothing of the Machine is cut off, its volumes neither. With an interface
-on this bridge and another one on a network that can cut hosts off, the Machine waits
-as well.
+     ```sh
+     kubectl annotate machine <name> -n <namespace> compute.ectobase.dev/recover=<epoch>
+     ```
+
+  3. Confirm on the Fence that the host is off, with your evidence:
+
+     ```sh
+     kubectl annotate fence <name>.e<epoch> -n <namespace> \
+       runtime.ectobase.dev/host-exclusion-confirmed="powered off, ticket 4711"
+     ```
+
+  The Machine then starts on another host. The two annotations take the verbs `recover`
+  on `machines` and `confirm-exclusion` on `fences`.
+
+Until step 2 nothing of the Machine is cut off, its volumes neither. The order always
+waits for step 3, also if you were faster than ectobase and it does not know of the loss
+yet. With an interface on this bridge and another one on a network that can cut hosts
+off, the Machine waits as well.
+
+**To move a Machine off a host that works**, set `compute.ectobase.dev/reschedule` to a
+new value instead. The host ends the VM itself, and there is nothing to confirm. `recover`
+would cut off its disk and then wait for you, as nobody ends the VM on a host that works.
 
 If your Machines rather start elsewhere at once, set `hostFencing: NotRequired` in the
 class. The disk is safe then too, as the storage provider cuts the lost host off. But if
