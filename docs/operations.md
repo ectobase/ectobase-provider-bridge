@@ -151,3 +151,16 @@ stays refused until you remove it.
   Every grant names the NetworkPlugin's UID. Delete it only when no Machine
   uses the provider: one created again under the name is another provider,
   and serves none of the earlier one's grants.
+
+## What stays, and who removes it
+
+This is the bridge provider's part of core's guide *Who cleans up what*
+(`docs/cleanup.md`). It has nothing in a backend: a Fence leaves nothing behind.
+
+| State | Removed when, and by whom | If it stays |
+|---|---|---|
+| Tap of an attachment, on the host | by the agent, at the Detach, also if its record was lost. A reboot ends it too | `ip link delete <tap>`, once no VM uses it. Its alias `bridge.ectobase.dev/attachment=<id>` says whose it is |
+| Record of a detached attachment, in the host's `node.json` | not before the next reboot of the host (*Changing and removing it*, "The agent's state") | a few hundred bytes each |
+| Who holds which interface, in the controller's memory | when the controller restarts | – |
+| `BridgeNetwork` | when a user deletes it | – |
+| NetworkPlugin and CRD | when an operator deletes them, after uninstalling | *Changing and removing it*, "Uninstalling" |
