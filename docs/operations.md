@@ -15,25 +15,11 @@ that span hosts, use a provider with an overlay.
   therefore declares neither `subject-fencing` nor `generation-fencing`, and no
   exclusion guarantee. Its `Enforced` entry on the Fence of a lost host says in
   its message that the interfaces were not cut off there.
-- **Your class accepts that.** Core creates no interface of a class whose
-  `hostFencing` is `Required`, the default, on a provider that declares neither.
-  A class of this provider must say `hostFencing: NotRequired`. With
-  it, and core's default recovery policy `FenceAndRecover`, a Machine whose
-  host is lost starts on another host without waiting for a proof that the
-  first one is off.
-- **The remaining risk.** A host that is lost to the control plane may still
-  run. Its guest then uses the same MAC and IP address as the recovered
-  Machine, for as long as both are on the network. The disk stays protected:
-  the storage provider fences the lost host as for any other network. If two
-  copies on the bridge would do harm, give the MachineClass the recovery
-  policy `Wait` or `Manual`. `Wait` fences the disk at once and holds the
-  Machine; `Manual` does nothing until you ask. Make sure that the lost host
-  is off or disconnected, then ask for the recovery:
-
-  ```sh
-  kubectl annotate machine <name> -n <namespace> compute.ectobase.dev/recover=<epoch>
-  ```
-
+- **So a Machine waits for its lost host.** A host that is lost to the control
+  plane may still run, and a second copy of its guest would use the same MAC and
+  IP address. The Machine does not start elsewhere, and says
+  `Recovery=False/HostFencingUnavailable`. See
+  [When a host is lost](#when-a-host-is-lost).
 - **No live migration**, whatever the class allows.
 - **No isolation.** A guest can use any MAC and IP address on the bridge.
   Every Machine whose namespace may create a `BridgeNetwork` can reach every
@@ -97,9 +83,10 @@ kind: NetworkAttachmentClass
 metadata: {name: bridge}
 spec:
   plugin: bridge.ectobase.dev
-  # The bridge cannot cut off a lost host: see "What it does not guarantee".
-  hostFencing: NotRequired
 ```
+
+`hostFencing` is `Required` if the class does not name it. That is the safe choice
+here: see [When a host is lost](#when-a-host-is-lost).
 
 A tenant creates a `BridgeNetwork` and names it in a Machine:
 
@@ -111,13 +98,32 @@ interfaces:
       ref: {apiGroup: bridge.ectobase.dev, kind: BridgeNetwork, name: lan}
 ```
 
+## When a host is lost
+
+By default nothing is started twice:
+
+- **The host was only away.** The VM never stopped, and stays.
+- **The host rebooted.** The Machine starts again by itself once the host is back,
+  there or on another host.
+- **The host is gone for good.** Make sure that it is off. Then order the recovery and
+  confirm that the host is off, as core's `docs/operations.md` describes ("A network
+  that cannot cut off a lost host"). The Machine starts on another host after both.
+
+Until then nothing of the Machine is cut off, its volumes neither. With an interface
+on this bridge and another one on a network that can cut hosts off, the Machine waits
+as well.
+
+If your Machines rather start elsewhere at once, set `hostFencing: NotRequired` in the
+class. The disk is safe then too, as the storage provider cuts the lost host off. But if
+that host still runs, two guests use the same MAC and IP address for as long as both are
+on the network. An interface keeps the choice it was created with.
+
 ## When a Machine gets no interface
 
 | The NetworkAttachment says | Reason |
 |---|---|
 | `Ready=False`, `Invalid`, the bridge is not one of the allowed bridges | Change `allowedBridges` in every release, or use another BridgeNetwork. Core tries a refused grant again only when its spec changes: create the Machine again |
 | `Ready=False`, `Invalid`, must reference a BridgeNetwork | the interface's `attachment.ref` names another kind |
-| no NetworkAttachment, and the Machine says `NetworkReady=False`, `HostFencingUnavailable` | the class lacks `hostFencing: NotRequired` |
 | it cannot read the BridgeNetwork | create it, in the Machine's namespace; the grant is retried |
 | `NoProvider` | the controller does not run, or renews its Lease in another namespace than core's controller manager looks in (`controller.providerLeaseNamespace`) |
 | Ready, but the Machine finds no cell or no host | no ComputeCell has the label, or no host's agent is ready |

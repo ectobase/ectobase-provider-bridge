@@ -8,8 +8,10 @@ core needs no change for it.
 It gives a Machine layer 2 access to whatever the operator connected the
 bridge to. It gives nothing else: no overlay between hosts, no address
 management, no isolation between the Machines on a bridge, no fencing and no
-live migration. [docs/operations.md](docs/operations.md) says what that means
-in operation, and how to install it.
+live migration. As nothing can cut a lost host off this network, a Machine waits
+for its host instead of starting a second time elsewhere.
+[docs/operations.md](docs/operations.md) says what that means in operation, and
+how to install it.
 
 ## Parts
 
