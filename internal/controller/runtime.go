@@ -22,8 +22,7 @@ import (
 //
 // It gives no exclusion. A Fence makes it refuse the fenced epochs from then
 // on, and stops no frame of a host that still runs one. It therefore
-// declares neither eri.ectobase.dev/subject-fencing nor
-// eri.ectobase.dev/generation-fencing, nor an exclusion guarantee.
+// declares neither eri.ectobase.dev/subject-fencing nor an exclusion guarantee.
 //
 // The record is in memory, as nothing depends on it: central's grants and
 // Fences are the durable one. After a restart the networkprovider commits
@@ -84,9 +83,8 @@ func (r *Runtime) Promote(_ context.Context, req *networkruntimev1alpha1.Promote
 	return &networkruntimev1alpha1.PromoteResponse{}, nil
 }
 
-// Fence records the subject's watermark. It ignores the hosts that the request
-// calls lost, as the contract asks of a provider that declares no
-// generation-fencing: core takes no OK of such a one for a host cut off.
+// Fence records the subject's watermark, and cuts off no host. Core knows that by the
+// missing eri.ectobase.dev/subject-fencing.
 func (r *Runtime) Fence(_ context.Context, req *networkruntimev1alpha1.FenceRequest) (*networkruntimev1alpha1.FenceResponse, error) {
 	key, err := bridge.SubjectKey(req.GetSubject())
 	if err != nil {

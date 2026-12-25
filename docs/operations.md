@@ -15,9 +15,9 @@ for production as it is. In particular:
 - **No fencing.** A Fence makes the provider refuse the fenced epoch from
   then on. It does not stop a host that still runs the Machine: that host's
   guest keeps sending with the same MAC and IP address. The provider
-  therefore declares neither `subject-fencing` nor `generation-fencing`, and no
-  exclusion guarantee. Its `Enforced` entry on the Fence of a lost host says in
-  its message that the interfaces were not cut off there.
+  therefore declares no `subject-fencing` and no exclusion guarantee. Its
+  `Enforced` entry on the Fence of a lost host says in its message that the
+  interfaces were not cut off there.
 - **So a Machine waits for its lost host.** A host that is lost to the control
   plane may still run, and a second copy of its guest would use the same MAC and
   IP address. The Machine does not start elsewhere, and says

@@ -66,15 +66,14 @@ func TestNetworkRuntimeConformance(t *testing.T) {
 }
 
 // TestNoExclusionIsClaimed: neither the capabilities nor an assessment
-// claims exclusion. A Fence is recorded for its subject, whatever hosts it
-// calls lost.
+// claims exclusion. A Fence is recorded for its subject.
 func TestNoExclusionIsClaimed(t *testing.T) {
 	conn := serve(t)(t)
 	info, err := identityv1alpha1.NewIdentityClient(conn).GetInfo(t.Context(), &identityv1alpha1.GetInfoRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []string{capability.SubjectFencing, capability.GenerationFencing, capability.ExclusionGuarantee} {
+	for _, c := range []string{capability.SubjectFencing, capability.ExclusionGuarantee} {
 		if v, ok := info.GetCapabilities()[c]; ok {
 			t.Errorf("the runtime advertises %s=%s", c, v)
 		}
@@ -97,7 +96,7 @@ func TestNoExclusionIsClaimed(t *testing.T) {
 	if err := commit("a-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rt.Fence(t.Context(), &networkruntimev1alpha1.FenceRequest{Subject: subject, UpToEpoch: 1, LostHosts: []*corev1alpha1.HostIncarnation{host}}); err != nil {
+	if _, err := rt.Fence(t.Context(), &networkruntimev1alpha1.FenceRequest{Subject: subject, UpToEpoch: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if err := commit("a-2"); eristatus.Reason(err) != eristatus.ReasonFenced {
