@@ -10,6 +10,9 @@ pkgs.testers.runNixOSTest {
   name = "node";
   nodes.host = {
     networking.firewall.enable = false;
+    # The tests compare the settings of their interfaces: a DHCP client would bring
+    # them up.
+    networking.useDHCP = false;
     documentation.enable = false;
     boot.kernelModules = [ "bridge" "tun" "dummy" ];
     environment.systemPackages = [ pkgs.iproute2 ];
