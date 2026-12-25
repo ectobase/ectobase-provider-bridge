@@ -129,6 +129,7 @@ func (a *agent) start(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	lis.(*net.UnixListener).SetUnlinkOnClose(false) // one that ends late would remove the socket of the next
 	s := grpc.NewServer()
 	n.Register(s)
 	go func() { _ = s.Serve(lis) }()
