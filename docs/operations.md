@@ -6,6 +6,9 @@ that span hosts, use a provider with an overlay.
 
 ## What it does not guarantee
 
+This provider demonstrates a second network provider beside evpn, and is not meant
+for production as it is. In particular:
+
 - **No network between hosts.** A bridge is local to its host. Two Machines
   on `br0` of different hosts reach each other only if you connected both
   bridges to one network.

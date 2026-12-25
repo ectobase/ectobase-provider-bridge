@@ -1,9 +1,11 @@
 # ectobase-provider-bridge
 
 A network provider for [ectobase](https://github.com/ectobase/ectobase) that
-attaches Machines to a Linux bridge which already exists on their host. It is
-small on purpose: it shows what a second network provider takes, and that
-core needs no change for it.
+attaches Machines to a Linux bridge which already exists on their host.
+
+**It demonstrates a second network provider beside evpn, and is not meant for
+production as it is.** It is small on purpose: it shows what such a provider
+takes, and that core needs no change for it.
 
 It gives a Machine layer 2 access to whatever the operator connected the
 bridge to. It gives nothing else: no overlay between hosts, no address
