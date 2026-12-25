@@ -4,6 +4,7 @@
 package node
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -105,6 +106,7 @@ type agent struct {
 	cfg  Config
 	path string
 	stop func()
+	kept sync.Map // attachment id to *keptAttach
 }
 
 func startAgent(t *testing.T, links Links, allowed ...string) *agent {
@@ -145,7 +147,7 @@ func (a *agent) dial(t *testing.T) grpc.ClientConnInterface {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn, err := socket.Dial("unix://" + path)
+	conn, err := socket.Dial("unix://"+path, grpc.WithChainUnaryInterceptor(a.keep))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +157,55 @@ func (a *agent) dial(t *testing.T) grpc.ClientConnInterface {
 
 func (a *agent) client(t *testing.T) networkpluginv1alpha1.NetworkPluginClient {
 	return networkpluginv1alpha1.NewNetworkPluginClient(a.dial(t))
+}
+
+// keptAttach is an Attach under way to the agent.
+type keptAttach struct {
+	arrived, release chan struct{}
+	dial             func() grpc.ClientConnInterface
+}
+
+// HoldAttach is the conformance fixture's: it keeps the next Attach of attachment id
+// between the computelet and the agent, so that it is as old as what the agent was
+// told since, a restart or a reboot included.
+func (a *agent) HoldAttach(t *testing.T, id string) (<-chan struct{}, func()) {
+	k := &keptAttach{make(chan struct{}), make(chan struct{}), func() grpc.ClientConnInterface { return a.dial(t) }}
+	a.kept.Store(id, k)
+	return k.arrived, sync.OnceFunc(func() { close(k.release) })
+}
+
+// keep holds the Attach that HoldAttach named, and then gives it to the agent that
+// serves by then.
+func (a *agent) keep(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+	attach, _ := req.(*networkpluginv1alpha1.AttachRequest)
+	k, ok := a.kept.LoadAndDelete(attach.GetAttachmentId())
+	if !ok {
+		return invoke(ctx, method, req, reply, cc, opts...)
+	}
+	close(k.(*keptAttach).arrived)
+	<-k.(*keptAttach).release
+	return k.(*keptAttach).dial().Invoke(ctx, method, req, reply, opts...)
+}
+
+// LoseRecords is the conformance fixture's: a restart without node.json, and back is
+// one with the file as it was.
+func (a *agent) LoseRecords(t *testing.T) (back func()) {
+	t.Helper()
+	file := filepath.Join(a.cfg.StateDir, stateFile)
+	was, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	a.restart(t)
+	return func() {
+		if err := os.WriteFile(file, was, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a.restart(t)
+	}
 }
 
 func grantContext(t *testing.T, br string, mtu uint32) []byte {
@@ -174,19 +225,39 @@ func attachRequest(id, machine string, epoch int64, context []byte) *networkplug
 	}
 }
 
-// runConformance runs the NetworkPlugin suite against an agent on links,
-// restarts included.
-func runConformance(t *testing.T, links Links, br string) {
-	a := startAgent(t, links, br)
+// runConformance runs the NetworkPlugin suite against an agent on links, restarts
+// and reboots included. unplug removes the taps of the agent, as a reboot does.
+func runConformance(t *testing.T, links Links, br string, unplug func()) {
+	a, boot := startAgent(t, links, br), "boot-0"
+	a.cfg.BootID = func() (string, error) { return boot, nil }
+	a.restart(t)
 	conformance.NetworkPlugin(t, conformance.NetworkPluginFixture{
 		Dial:                  a.dial,
 		NewContext:            func(t *testing.T, _ *corev1alpha1.NetworkSubject) []byte { return grantContext(t, br, 0) },
 		UnsupportedDeviceKind: corev1alpha1.DeviceKind_DEVICE_KIND_VHOST_USER,
 		Restart:               a.restart,
+		Reboot: func(t *testing.T) {
+			a.stop()
+			unplug()
+			boot += "+"
+			a.start(t)
+		},
+		LoseRecords: a.LoseRecords,
+		HoldAttach:  a.HoldAttach,
+		DeviceLeft: func(t *testing.T, id string) bool {
+			taps, err := links.Taps()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return slices.Contains(taps, tapOf(id, "", nil).Name)
+		},
 	})
 }
 
-func TestNetworkPluginConformance(t *testing.T) { runConformance(t, newMemLinks(), "br0") }
+func TestNetworkPluginConformance(t *testing.T) {
+	links := newMemLinks()
+	runConformance(t, links, "br0", func() { links.set(func(l *memLinks) { clear(l.taps) }) })
+}
 
 // TestAdvertises: the device kind, Attach's safe retry, and the allowed
 // bridges as a valid attribute; ready while every one of them is there.

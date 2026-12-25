@@ -131,7 +131,15 @@ func openTap(t *testing.T, name string) *os.File {
 
 func TestKernelConformance(t *testing.T) {
 	addBridge(t, "br0", 1500)
-	runConformance(t, Kernel{}, "br0")
+	runConformance(t, Kernel{}, "br0", func() {
+		taps, err := Kernel{}.Taps()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tap := range taps {
+			ip(t, "link", "del", tap)
+		}
+	})
 }
 
 // TestKernelAttach: the tap is up, persistent, marked and a port of the
