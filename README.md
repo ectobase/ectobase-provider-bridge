@@ -1,5 +1,10 @@
 # ectobase-provider-bridge
 
+**Archived in December 2026.** ectobase is no longer tested with this provider, and
+its last version here does not work with current versions of core. The network
+provider that is maintained is
+[ectobase-provider-evpn](https://github.com/ectobase/ectobase-provider-evpn).
+
 A network provider for [ectobase](https://github.com/ectobase/ectobase) that
 attaches Machines to a Linux bridge which already exists on their host.
 
